@@ -29,11 +29,25 @@ PREVIOUS_CLOSE = 43944.53
 HOURS_REMAINING = 14.67        # 09:20 UTC -> 24:00 UTC close
 
 
+# Damping factors for the momentum term (see module docstring):
+# keep 12% of the day's thrust, then halve it for mean reversion.
+# Arithmetic check: 10.7685% * 0.12 * (14.67/24) * 0.5 ~= +0.395%,
+# so 48,676.68 * 1.00395 ~= 48,868.92 -- just above the intraday
+# high, i.e. a close that holds the breakout without chasing it.
+MOMENTUM_KEEP = 0.12
+MEAN_REVERSION_SHRINK = 0.5
+
+
 def forecast_close() -> float:
     fraction_of_day_left = HOURS_REMAINING / 24.0
     # Damped momentum: keep only a sliver of today's thrust, pro-rated
     # for the time left, then halve it for post-spike mean reversion.
-    drift_pct = DAY_CHANGE_PCT * 0.12 * fraction_of_day_left * 0.5
+    drift_pct = (
+        DAY_CHANGE_PCT
+        * MOMENTUM_KEEP
+        * fraction_of_day_left
+        * MEAN_REVERSION_SHRINK
+    )
     forecast = ANCHOR_PRICE * (1.0 + drift_pct / 100.0)
     # Sanity rails: never call a close above the day's high by more than
     # 1%, and never below the previous close on a +10% day.
